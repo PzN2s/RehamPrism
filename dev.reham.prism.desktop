@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RehamPrism
+GenericName=Wallpaper Launcher
+Comment=Browse and apply wallpapers with automatic theme sync
+Exec=rehamprism
+Icon=rehamprism
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=wallpaper;theme;desktop;rice;hyprland;
+StartupNotify=false
+StartupWMClass=dev.reham.prism
