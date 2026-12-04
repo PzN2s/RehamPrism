@@ -290,6 +290,7 @@ PROBE
     done
   fi
   if [ -z "$cache" ] || [ ! -f "$cache" ]; then
+    # If we can't find the cache, assume all formats might be missing
     printf 'webp\navif\nheif\njxl\nsvg\n'
     return 0
   fi
@@ -305,7 +306,9 @@ PROBE
 runtime_deps_ok() {
   command -v ffmpeg >/dev/null 2>&1 || return 1
   command -v pkill >/dev/null 2>&1 || return 1
-  [ -z "$(missing_formats)" ] || return 1
+  # Check if all required image formats are available
+  missing="$(missing_formats)"
+  [ -z "$missing" ] || return 1
   return 0
 }
 
@@ -318,7 +321,7 @@ install_runtime_packages() {
       pm_install ffmpeg procps || true
       for pkg in \
         librsvg2-common webp-pixbuf-loader libavif-gdk-pixbuf \
-        heif-gdk-pixbuf libheif-gdk-pixbuf libjxl-gdk-pixbuf \
+        libheif-gdk-pixbuf libjxl-gdk-pixbuf \
         glycin-loaders libheif-plugin-libde265; do
         pm_install "$pkg" >/dev/null 2>&1 || true
       done
@@ -328,14 +331,14 @@ install_runtime_packages() {
         pm_install ffmpeg procps-ng || true
       for pkg in \
         librsvg2 webp-pixbuf-loader glycin-loaders \
-        libavif libavif-gdk-pixbuf libheif libheif-gdk-pixbuf \
-        libjxl libjxl-gdk-pixbuf; do
+        libavif libheif libjxl \
+        libavif-gdk-pixbuf libheif-gdk-pixbuf libjxl-gdk-pixbuf; do
         pm_install "$pkg" >/dev/null 2>&1 || true
       done
       ;;
     pacman)
       pm_install ffmpeg procps-ng || true
-      for pkg in librsvg webp-pixbuf-loader glycin libavif libheif libjxl; do
+      for pkg in librsvg webp-pixbuf-loader glycin-loaders libavif libheif libjxl; do
         pm_install "$pkg" >/dev/null 2>&1 || true
       done
       ;;
@@ -358,14 +361,14 @@ install_runtime_packages() {
       pm_install ffmpeg procps-ng || true
       # Void splits the HEIF and JXL pixbuf loaders into subpackages.
       for pkg in \
-        librsvg webp-pixbuf-loader glycin libavif libheif libjxl \
+        librsvg webp-pixbuf-loader glycin-loaders libavif libheif libjxl \
         libheif-pixbuf-loader libjxl-plugins; do
         pm_install "$pkg" >/dev/null 2>&1 || true
       done
       ;;
     eopkg)
       pm_install ffmpeg procps-ng || true
-      for pkg in librsvg webp-pixbuf-loader glycin libavif libheif libjxl; do
+      for pkg in librsvg webp-pixbuf-loader glycin-loaders libavif libheif libjxl; do
         pm_install "$pkg" >/dev/null 2>&1 || true
       done
       ;;
@@ -393,6 +396,7 @@ install_runtime_packages() {
 
 # Nix and NixOS use the flake instead of system packages.
 # On NixOS always use Nix, even if a compiler happens to be in PATH.
+# Only use Nix if explicitly on NixOS or if no system package manager is available.
 if command -v nix >/dev/null 2>&1 &&
    { [ "$IS_NIXOS" -eq 1 ] || [ -z "$PM" ]; }; then
   echo "Nix detected. Installing with nix profile."

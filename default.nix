@@ -32,7 +32,7 @@ let
 in
 pkgs.stdenv.mkDerivation {
   pname = "rehamprism";
-  version = "1.0.0";
+  version = "1.1.3";
   src = ./.;
 
   nativeBuildInputs = [
@@ -45,10 +45,15 @@ pkgs.stdenv.mkDerivation {
   buildInputs = [
     pkgs.gtk4
     pkgs.gtk4-layer-shell
+    pkgs.glib
+    pkgs.gobject-introspection
   ] ++ loaderPkgs;
 
   buildPhase = ''
-    $CC -O2 -Wall -Wextra -DHAVE_LAYER_SHELL rehamprism.c -o rehamprism $(pkg-config --cflags --libs gtk4 gtk4-layer-shell-0) -lm
+    $CC -O2 -Wall -Wextra -DHAVE_LAYER_SHELL -D_FORTIFY_SOURCE=2 \
+      -fstack-protector-strong -fPIE \
+      rehamprism.c -o rehamprism \
+      $(pkg-config --cflags --libs gtk4 gtk4-layer-shell-0) -lm
   '';
 
   preFixup = ''
@@ -73,7 +78,10 @@ pkgs.stdenv.mkDerivation {
     install -Dm644 dev.reham.prism.desktop $out/share/applications/dev.reham.prism.desktop
     install -Dm644 rehamprism.png $out/share/pixmaps/rehamprism.png
     wrapProgram $out/bin/rehamprism \
-      --prefix PATH : ${pkgs.lib.makeBinPath wpDeps}
+      --prefix PATH : ${pkgs.lib.makeBinPath wpDeps} \
+      --set GDK_PIXBUF_MODULE_FILE "$out/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" \
+      --set GTK_PATH "$out/lib/gtk-4.0" \
+      --prefix XDG_DATA_DIRS : "$out/share"
   '';
 
   meta = {

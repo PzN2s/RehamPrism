@@ -4,9 +4,27 @@ square gtk4 wallpaper launcher for linux with theme color sync
 
 scans wallpaper folders shows square grid applies selected wallpaper extracts colors updates supported desktop components
 
-supports images png jpg webp gif avif jxl heic svg and videos mp4 mkv webm mov
+supports images png jpg jpeg webp gif bmp tga avif jxl jfif tif tiff svg heic and videos mp4 mkv webm mov avi m4v flv ts ogv wmv
 
 needs ffmpeg procps gdkpixbuf loaders for webp avif heif jxl svg and a wallpaper backend like awww swww hyprpaper swaybg mpvpaper
+
+## theme sync targets
+
+**status bars:** quickshell waybar hyprpanel ags/astal eww polybar swaync
+
+**terminals & prompt:** kitty foot ghostty alacritty wezterm starship
+
+**window managers & lockscreen:** hyprland borders niri borders sway borders hyprlock
+
+**launchers:** rofi wofi fuzzel
+
+**notifications:** mako dunst
+
+**gtk & apps:** gtk3/gtk4 firefox(pywalfox) neovim btop yazi cava
+
+**discord themes:** vesktop(system24) vencord betterdiscord equicord legcord
+
+**automation:** adaptive light mode user hook script (~/.config/rehamprism/hook.sh)
 
 ## install
 
