@@ -32,7 +32,7 @@ let
 in
 pkgs.stdenv.mkDerivation {
   pname = "rehamprism";
-  version = "1.1.1";
+  version = "1.1.2";
   src = ./.;
 
   nativeBuildInputs = [

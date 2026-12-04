@@ -26,7 +26,7 @@
 #define RP_APP_FLAGS G_APPLICATION_FLAGS_NONE
 #endif
 
-#define RP_VERSION "1.1.1"
+#define RP_VERSION "1.1.2"
 
 #define GRID_COLS 5
 #define GRID_GAP 10
@@ -91,6 +91,7 @@ typedef struct {
   gboolean ghostty;
   gboolean alacritty;
   gboolean wezterm;
+  gboolean starship;
   gboolean hyprland;
   gboolean niri;
   gboolean sway;
@@ -165,6 +166,7 @@ static AppState g_state = {.monitor_fps = 60,
                                    .ghostty = FALSE,
                                    .alacritty = FALSE,
                                    .wezterm = FALSE,
+                                   .starship = TRUE,
                                    .hyprland = TRUE,
                                    .niri = FALSE,
                                    .sway = FALSE,
@@ -291,6 +293,8 @@ static void load_settings(void) {
         g_state.cfg.alacritty = v;
       else if (strcmp(k, "wezterm") == 0)
         g_state.cfg.wezterm = v;
+      else if (strcmp(k, "starship") == 0)
+        g_state.cfg.starship = v;
       else if (strcmp(k, "hyprland") == 0)
         g_state.cfg.hyprland = v;
       else if (strcmp(k, "niri") == 0)
@@ -347,7 +351,7 @@ static void save_settings(void) {
   char *out = g_strdup_printf(
       "quickshell=%d\nwaybar=%d\nhyprpanel=%d\nags=%d\neww=%d\npolybar=%d\n"
       "swaync=%d\nkitty=%d\nfoot=%d\nghostty=%d\nalacritty=%d\nwezterm=%d\n"
-      "hyprland=%d\nniri=%d\nsway=%d\nrofi=%d\nwofi=%d\n"
+      "starship=%d\nhyprland=%d\nniri=%d\nsway=%d\nrofi=%d\nwofi=%d\n"
       "fuzzel=%d\nhyprlock=%d\nnotif=%d\ngtk34=%d\npywalfox=%d\nneovim=%d\n"
       "btop=%d\nyazi=%d\ncava=%d\nvesktop=%d\ndiscord_clients=%d\nhook=%d\n"
       "light_mode=%d\ntransition=%s\n",
@@ -357,7 +361,7 @@ static void save_settings(void) {
       g_state.cfg.swaync ? 1 : 0, g_state.cfg.kitty ? 1 : 0,
       g_state.cfg.foot ? 1 : 0, g_state.cfg.ghostty ? 1 : 0,
       g_state.cfg.alacritty ? 1 : 0, g_state.cfg.wezterm ? 1 : 0,
-      g_state.cfg.hyprland ? 1 : 0,
+      g_state.cfg.starship ? 1 : 0, g_state.cfg.hyprland ? 1 : 0,
       g_state.cfg.niri ? 1 : 0, g_state.cfg.sway ? 1 : 0,
       g_state.cfg.rofi ? 1 : 0, g_state.cfg.wofi ? 1 : 0,
       g_state.cfg.fuzzel ? 1 : 0, g_state.cfg.hyprlock ? 1 : 0,
@@ -1713,6 +1717,53 @@ static void apply_target_foot(const Palette *pal) {
   g_free(dir);
 }
 
+static gboolean apply_target_starship(char old_h[11][8], char new_h[11][8]) {
+  char *st_path =
+      g_build_filename(g_get_home_dir(), ".config/starship.toml", NULL);
+  char *star_txt = NULL;
+  gboolean applied = FALSE;
+  if (g_file_get_contents(st_path, &star_txt, NULL, NULL)) {
+    // Known palettes used when the saved state no longer matches the file.
+    static const char *fallbacks[][11] = {
+        {"#0d121a", "#10141d", "#1f2633", "#333e52", "#0d4670", "#e2ecfa",
+         "#465266", "#8896ad", "#8cc4fa", "#b8dcff", "#524469"},
+        {"#0b0c0f", "#121319", "#1c1e27", "#2f3140", "#252733", "#e6e7ed",
+         "#64687f", "#8a8ea6", "#7397dd", "#c6c7e6", "#d1dbf0"},
+        {"#0c0d0f", "#131418", "#1e2025", "#32353e", "#272931", "#e6e8ed",
+         "#686d7b", "#8e93a1", "#8498cd", "#cccbe1", "#d6dceb"},
+        {"#080b10", "#0d121a", "#10141d", "#1e2633", "#465266", "#e2ecfa",
+         "#8896ad", "#b8dcff", "#f25c6e", "#e8c47a", "#7ebae4"}};
+
+    char *updated = replace_ci_multi(star_txt, old_h, new_h);
+    for (int f = 0; !strcmp(updated, star_txt) &&
+                    f < (int)G_N_ELEMENTS(fallbacks);
+         f++) {
+      char fh[11][8];
+      for (int i = 0; i < 11; i++)
+        g_strlcpy(fh[i], fallbacks[f][i], sizeof(fh[i]));
+      char *next = replace_ci_multi(star_txt, fh, new_h);
+      g_free(updated);
+      updated = next;
+    }
+    if (strcmp(updated, star_txt) != 0) {
+      // Keep one backup before changing the user's starship config.
+      char *bak = g_strdup_printf("%s.bak_rehamprism", st_path);
+      if (!g_file_test(bak, G_FILE_TEST_EXISTS))
+        g_file_set_contents(bak, star_txt, -1, NULL);
+      g_free(bak);
+      g_file_set_contents(st_path, updated, -1, NULL);
+      applied = TRUE;
+    } else {
+      applied = strcasestr(star_txt, new_h[0]) != NULL ||
+                strcasestr(star_txt, new_h[8]) != NULL;
+    }
+    g_free(updated);
+    g_free(star_txt);
+  }
+  g_free(st_path);
+  return applied;
+}
+
 static void apply_target_hyprland(const Palette *pal) {
   char *dir = g_build_filename(g_get_home_dir(), ".config/hypr", NULL);
   g_mkdir_with_parents(dir, 0755);
@@ -2890,6 +2941,11 @@ static void sync_all_themes(const Palette *pal) {
     apply_target_alacritty(pal);
   if (g_state.cfg.wezterm)
     apply_target_wezterm(pal);
+  if (g_state.cfg.starship) {
+    read_target_palette("starship", old_h);
+    if (apply_target_starship(old_h, new_h))
+      save_target_palette("starship", new_h);
+  }
   if (g_state.cfg.hyprland)
     apply_target_hyprland(pal);
   if (g_state.cfg.niri)
@@ -4264,6 +4320,7 @@ enum {
   OPT_GHOSTTY,
   OPT_ALACRITTY,
   OPT_WEZTERM,
+  OPT_STARSHIP,
   OPT_HYPRLAND,
   OPT_NIRI,
   OPT_SWAY,
@@ -4326,6 +4383,9 @@ static void on_switch_toggled(GObject *obj, GParamSpec *pspec,
     break;
   case OPT_WEZTERM:
     g_state.cfg.wezterm = active;
+    break;
+  case OPT_STARSHIP:
+    g_state.cfg.starship = active;
     break;
   case OPT_HYPRLAND:
     g_state.cfg.hyprland = active;
@@ -4487,6 +4547,15 @@ static void on_switch_toggled(GObject *obj, GParamSpec *pspec,
       apply_target_wezterm(&pal);
       set_status_msg("wezterm theme generated");
       break;
+    case OPT_STARSHIP: {
+      read_target_palette("starship", old_h);
+      gboolean star_ok = apply_target_starship(old_h, new_h);
+      if (star_ok)
+        save_target_palette("starship", new_h);
+      set_status_msg(star_ok ? "starship palette updated"
+                             : "starship palette not found");
+      break;
+    }
     case OPT_HYPRLAND:
       apply_target_hyprland(&pal);
       set_status_msg("hyprland borders synced");
@@ -5454,6 +5523,8 @@ static void on_activate(GtkApplication *app, gpointer user_data) {
   add_toggle_row(set_box, "wezterm",
                  "~/.config/wezterm/colors/rehamprism.toml",
                  g_state.cfg.wezterm, OPT_WEZTERM);
+  add_toggle_row(set_box, "starship", "~/.config/starship.toml",
+                 g_state.cfg.starship, OPT_STARSHIP);
 
   add_section_label(set_box, "window managers & lockscreen");
   add_toggle_row(set_box, "hyprland borders",
